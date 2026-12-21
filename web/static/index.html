@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TRIM — Local Web Interface</title>
+<style>
+  :root {
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --navy: #14284b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --muted: #64748b;
+    --green: #16a34a;
+    --amber: #d97706;
+    --red: #dc2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+  header { background: var(--navy); color: #fff; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
+  .brand { display: flex; align-items: baseline; gap: 12px; }
+  .brand h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.5px; }
+  .brand span { font-size: 13px; color: #cbd5e1; }
+  .badge-local { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.25); padding: 4px 10px; border-radius: 999px; font-size: 12px; color: #e2e8f0; }
+
+  .layout { display: grid; grid-template-columns: 280px 1fr; flex: 1; min-height: calc(100vh - 56px); }
+  aside { background: var(--card); border-right: 1px solid var(--border); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 16px; border-radius: 8px; border: 1px solid transparent; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.15s; text-decoration: none; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
+  .btn-outline { background: #fff; color: var(--text); border-color: var(--border); }
+  .btn-outline:hover { background: #f1f5f9; }
+  .btn-danger { background: #fee2e2; color: var(--red); border-color: #fecaca; }
+  .btn-danger:hover { background: #fecaca; }
+
+  .sidebar-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin-top: 8px; }
+  .job-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; flex: 1; }
+  .job-item { padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; background: #fff; transition: 0.15s; }
+  .job-item:hover { border-color: #93c5fd; background: #f8fafc; }
+  .job-item.active { border-color: var(--accent); background: #eff6ff; }
+  .job-item-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .job-item-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .job-item-meta { font-size: 11px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot-completed { background: var(--green); }
+  .dot-running { background: var(--amber); animation: pulse 1.2s infinite; }
+  .dot-queued { background: #64748b; }
+  .dot-failed, .dot-cancelled, .dot-interrupted { background: var(--red); }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  main { padding: 24px 30px; overflow-y: auto; max-width: 1280px; width: 100%; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+  .card h2 { font-size: 17px; margin-bottom: 6px; color: var(--navy); }
+  .card p.sub { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+
+  .dropzone { border: 2px dashed #cbd5e1; border-radius: 10px; padding: 28px; text-align: center; cursor: pointer; transition: 0.15s; background: #f8fafc; }
+  .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: #eff6ff; }
+  .dropzone strong { color: var(--accent); }
+
+  .chain-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .chain-box { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: #fafcff; }
+  .chain-box h3 { font-size: 13px; font-weight: 700; margin-bottom: 8px; color: var(--navy); }
+  .chain-option { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; }
+  .chain-pill { font-family: monospace; font-weight: 700; background: #e2e8f0; padding: 2px 7px; border-radius: 5px; font-size: 12px; }
+
+  .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 12px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  .field input, .field select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 13px; background: #fff; }
+  .cmd-preview { margin-top: 16px; background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; overflow-x: auto; }
+
+  .alert { padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-top: 12px; }
+  .alert-err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  .alert-ok { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+
+  .stepper { display: flex; gap: 12px; margin: 14px 0; }
+  .step { flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; font-size: 13px; display: flex; align-items: center; justify-content: space-between; }
+  .step.done { background: #f0fdf4; border-color: #86efac; color: #166534; font-weight: 600; }
+
+  .progress-wrap { background: #e2e8f0; border-radius: 999px; height: 10px; overflow: hidden; margin: 8px 0 4px; }
+  .progress-bar { background: var(--accent); height: 100%; transition: width 0.3s; }
+
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 14px; flex-wrap: wrap; }
+  .tab { padding: 8px 14px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .table-controls { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; flex-wrap: wrap; }
+  .table-controls input, .table-controls select { padding: 7px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 13px; }
+  .table-wrap { overflow-x: auto; max-height: 480px; border: 1px solid var(--border); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid #f1f5f9; text-align: left; white-space: nowrap; }
+  th { background: #f8fafc; position: sticky; top: 0; font-weight: 700; color: var(--navy); cursor: pointer; }
+  tr:hover td { background: #f8fafc; }
+
+  .fig-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .fig-pill { padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; background: #fff; }
+  .fig-pill.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .fig-frame { width: 100%; min-height: 620px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  .fig-img { max-width: 100%; border: 1px solid var(--border); border-radius: 8px; display: block; margin: 0 auto; }
+
+  pre.log-box { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; font-size: 12px; max-height: 360px; overflow: auto; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>TRIM</h1>
+    <span>Targeted Reduction of Interaction Magnitude — Interface-Guided PPI Disruption</span>
+  </div>
+  <div class="badge-local">Local GPU Web Interface</div>
+</header>
+
+<div class="layout">
+  <aside>
+    <button class="btn btn-primary" onclick="showNewJob()">+ New Design Job</button>
+    <div class="sidebar-title">Jobs &amp; Existing Runs</div>
+    <div id="jobList" class="job-list"></div>
+  </aside>
+
+  <main>
+    <!-- NEW JOB VIEW -->
+    <section id="viewNew">
+      <div class="card">
+        <h2>1. Upload Protein Complex Structure</h2>
+        <p class="sub">Supports binary or multi-chain complexes in PDB, CIF, or mmCIF format (including AlphaFold 3 outputs). Chains are automatically parsed via <code>tools/sites.py</code>.</p>
+        <div id="dropzone" class="dropzone" onclick="document.getElementById('fileInput').click()">
+          <input id="fileInput" type="file" accept=".pdb,.cif,.mmcif" class="hidden" onchange="handleFile(this.files[0])" />
+          <div id="dropText">Drag &amp; drop a <strong>.pdb / .cif</strong> structure here, or click to browse</div>
+        </div>
+        <div id="uploadMsg"></div>
+
+        <div id="chainSection" class="hidden">
+          <div class="chain-grid">
+            <div class="chain-box">
+              <h3>Receptor Chain(s) (<code>-r</code>)</h3>
+              <div id="recChains"></div>
+            </div>
+            <div class="chain-box">
+              <h3>Design / Mutate Chain (<code>-l</code>, single chain)</h3>
+              <div id="ligChains"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Pipeline Parameters</h2>
+        <p class="sub">Defaults are loaded directly from <code>config.sh</code>. Stage 1–2 (Pythia-PPI + SPURS) completes in seconds to minutes; Stage 3 runs GPU-accelerated tmol (v1.0.0) ensemble relaxation and PLIP/structural feature fusion.</p>
+        <div class="form-grid">
+          <div class="field">
+            <label>Job Label (optional)</label>
+            <input id="pJobName" placeholder="e.g. gp120_CD4" oninput="updateCmdPreview()" />
+          </div>
+          <div class="field">
+            <label>Stage (<code>--stage</code>)</label>
+            <select id="pStage" onchange="updateCmdPreview()">
+              <option value="all" selected>all (Design + Predict + Model &amp; Score)</option>
+              <option value="predict">predict (Interface + Pythia-PPI &amp; SPURS)</option>
+              <option value="design">design (Interface Sites Only)</option>
+              <option value="model">model (Conformational Modeling Only)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Top-K Modeled Candidates (<code>--top-k</code>)</label>
+            <input id="pTopK" type="number" min="0" value="50" oninput="updateCmdPreview()" />
+          </div>
+          <div class="field">
+            <label>Relax Conformers (<code>--nstruct</code>)</label>
+            <input id="pNstruct" type="number" min="1" value="100" oninput="updateCmdPreview()" />
+          </div>
+          <div class="field">
+            <label>Relax Batch Size (<code>--batch</code>)</label>
+            <input id="pBatch" type="number" min="0" value="100" oninput="updateCmdPreview()" />
+          </div>
+          <div class="field">
+            <label>GPU Device ID (<code>--device</code>)</label>
+            <input id="pDevice" value="0" oninput="updateCmdPreview()" />
+          </div>
+          <div class="field">
+            <label>CPU Threads (<code>-t</code>)</label>
+            <input id="pThread" type="number" min="1" value="16" oninput="updateCmdPreview()" />
+          </div>
+          <div class="field">
+            <label>Mutants per Pack (<code>--pack</code>)</label>
+            <input id="pPack" type="number" min="0" value="400" oninput="updateCmdPreview()" />
+          </div>
+          <div class="field">
+            <label>Conda Base Override (optional)</label>
+            <input id="pConda" placeholder="Uses config.sh default" oninput="updateCmdPreview()" />
+          </div>
+        </div>
+        <div id="cmdPreview" class="cmd-preview">Upload a PDB/CIF file and select chains to preview the reproducible CLI command.</div>
+        <div style="margin-top: 16px; display: flex; align-items: center; gap: 12px;">
+          <button id="submitBtn" class="btn btn-primary" disabled onclick="submitJob()">Launch TRIM Job</button>
+          <span id="submitMsg" style="font-size: 13px; color: var(--muted);"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- JOB DETAIL VIEW -->
+    <section id="viewJob" class="hidden">
+      <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <h2 id="jTitle">Job</h2>
+            <p id="jMeta" class="sub" style="margin-bottom: 0;"></p>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <a id="jDownload" class="btn btn-outline" href="#">Download ZIP</a>
+            <button id="jCancel" class="btn btn-danger hidden" onclick="cancelCurrentJob()">Cancel Job</button>
+          </div>
+        </div>
+
+        <div class="stepper">
+          <div id="stDesign" class="step"><span>1. Design (Interface)</span><span>Pending</span></div>
+          <div id="stPredict" class="step"><span>2. Predict (Pythia + SPURS)</span><span>Pending</span></div>
+          <div id="stModel" class="step"><span>3. Model &amp; Fusion Score</span><span>Pending</span></div>
+        </div>
+
+        <div id="progSection" class="hidden">
+          <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--muted);">
+            <span id="progLabel">Modeling progress</span>
+            <span id="progPct">0%</span>
+          </div>
+          <div class="progress-wrap"><div id="progBar" class="progress-bar" style="width: 0%;"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <div class="tab active" data-tab="tables" onclick="switchTab('tables')">Ranked Shortlist &amp; Tables</div>
+          <div class="tab" data-tab="figures" onclick="switchTab('figures')">Visualizations (6 Views)</div>
+          <div class="tab" data-tab="summary" onclick="switchTab('summary')">Run Summary &amp; Config</div>
+          <div class="tab" data-tab="logs" onclick="switchTab('logs')">Execution Log</div>
+        </div>
+
+        <div id="tab-tables">
+          <div class="table-controls">
+            <select id="tableSelect" onchange="loadSelectedTable()"></select>
+            <input id="tableSearch" placeholder="Filter variant / residue..." oninput="renderTable()" />
+            <span id="tableCount" style="font-size: 12px; color: var(--muted);"></span>
+          </div>
+          <div class="table-wrap">
+            <table id="resultTable"><thead></thead><tbody></tbody></table>
+          </div>
+        </div>
+
+        <div id="tab-figures" class="hidden">
+          <div id="figBar" class="fig-bar"></div>
+          <div id="figViewer"></div>
+        </div>
+
+        <div id="tab-summary" class="hidden">
+          <h3 style="font-size: 14px; margin-bottom: 8px;">Run Summary (<code>result/run_summary.txt</code>)</h3>
+          <pre id="sumBox" class="log-box" style="background: #f8fafc; color: var(--text); border: 1px solid var(--border);"></pre>
+          <h3 style="font-size: 14px; margin: 14px 0 8px;">Run Configuration (<code>run_config.txt</code>)</h3>
+          <pre id="cfgBox" class="log-box" style="background: #f8fafc; color: var(--text); border: 1px solid var(--border);"></pre>
+        </div>
+
+        <div id="tab-logs" class="hidden">
+          <pre id="logBox" class="log-box">No log output yet.</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+let state = {
+  uploadId: null,
+  filename: null,
+  chains: [],
+  currentJobId: null,
+  currentDetail: null,
+  tableData: { columns: [], rows: [] },
+  sortCol: null,
+  sortAsc: true,
+  pollTimer: null,
+  activeFig: null,
+};
+
+async function init() {
+  const cfg = await (await fetch('/api/config')).json();
+  const d = cfg.defaults || {};
+  document.getElementById('pTopK').value = d.MODEL_TOP_K || 50;
+  document.getElementById('pNstruct').value = d.TMOL_NSTRUCT || 100;
+  document.getElementById('pBatch').value = d.TMOL_BATCH || 100;
+  document.getElementById('pPack').value = d.TMOL_PACK || 400;
+  document.getElementById('pDevice').value = d.GPU || '0';
+  document.getElementById('pThread').value = d.THREAD || 16;
+
+  const dz = document.getElementById('dropzone');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('dragover');
+    if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+  });
+
+  await refreshJobList();
+  setInterval(refreshJobList, 4000);
+}
+
+async function handleFile(file) {
+  if (!file) return;
+  const msg = document.getElementById('uploadMsg');
+  msg.innerHTML = '<div class="alert alert-ok">Parsing chains from <strong>' + file.name + '</strong>...</div>';
+  const buf = await file.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  const res = await fetch('/api/inspect', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filename: file.name, content_b64: btoa(bin) }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    msg.innerHTML = '<div class="alert alert-err">' + (data.error || 'Upload failed') + '</div>';
+    return;
+  }
+  state.uploadId = data.upload_id;
+  state.filename = data.filename;
+  state.chains = data.chains;
+  document.getElementById('dropText').innerHTML = 'Loaded: <strong>' + data.filename + '</strong> (' + data.chains.length + ' protein chains)';
+  msg.innerHTML = '';
+  renderChainSelectors();
+  document.getElementById('chainSection').classList.remove('hidden');
+  updateCmdPreview();
+}
+
+function renderChainSelectors() {
+  const recDiv = document.getElementById('recChains');
+  const ligDiv = document.getElementById('ligChains');
+  recDiv.innerHTML = '';
+  ligDiv.innerHTML = '';
+  state.chains.forEach((c, idx) => {
+    const info = `${c.n_res} residues (${c.start}–${c.end})`;
+    recDiv.innerHTML += `<label class="chain-option"><input type="checkbox" name="rec" value="${c.id}" ${idx === 0 ? 'checked' : ''} onchange="updateCmdPreview()" /> <span class="chain-pill">${c.id}</span> <span>${info}</span></label>`;
+    ligDiv.innerHTML += `<label class="chain-option"><input type="radio" name="lig" value="${c.id}" ${idx === 1 ? 'checked' : ''} onchange="updateCmdPreview()" /> <span class="chain-pill">${c.id}</span> <span>${info}</span></label>`;
+  });
+}
+
+function getSelectedChains() {
+  const rec = Array.from(document.querySelectorAll('input[name="rec"]:checked')).map(el => el.value);
+  const ligEl = document.querySelector('input[name="lig"]:checked');
+  const lig = ligEl ? ligEl.value : '';
+  return { rec: rec.join(','), lig };
+}
+
+function updateCmdPreview() {
+  const btn = document.getElementById('submitBtn');
+  if (!state.uploadId) { btn.disabled = true; return; }
+  const { rec, lig } = getSelectedChains();
+  const overlap = rec.split(',').includes(lig);
+  const valid = rec && lig && !overlap;
+  btn.disabled = !valid;
+
+  const parts = ['./pipeline.sh', '-p', state.filename, '-r', rec || '<REC>', '-l', lig || '<LIG>',
+    '--stage', document.getElementById('pStage').value,
+    '--top-k', document.getElementById('pTopK').value,
+    '--nstruct', document.getElementById('pNstruct').value,
+    '--batch', document.getElementById('pBatch').value,
+    '--device', document.getElementById('pDevice').value,
+    '-t', document.getElementById('pThread').value];
+  const pack = document.getElementById('pPack').value.trim();
+  if (pack) parts.push('--pack', pack);
+  const conda = document.getElementById('pConda').value.trim();
+  if (conda) parts.push('--conda-base', conda);
+
+  document.getElementById('cmdPreview').textContent = overlap
+    ? '⚠ Receptor and design chains cannot overlap.'
+    : parts.join(' ');
+}
+
+async function submitJob() {
+  const { rec, lig } = getSelectedChains();
+  const btn = document.getElementById('submitBtn');
+  const msg = document.getElementById('submitMsg');
+  btn.disabled = true;
+  msg.textContent = 'Submitting...';
+  const payload = {
+    upload_id: state.uploadId,
+    job_name: document.getElementById('pJobName').value.trim(),
+    rec, lig,
+    stage: document.getElementById('pStage').value,
+    top_k: document.getElementById('pTopK').value,
+    nstruct: document.getElementById('pNstruct').value,
+    batch: document.getElementById('pBatch').value,
+    pack: document.getElementById('pPack').value,
+    device: document.getElementById('pDevice').value,
+    thread: document.getElementById('pThread').value,
+    conda_base: document.getElementById('pConda').value.trim(),
+  };
+  const res = await fetch('/api/jobs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    msg.textContent = 'Error: ' + (data.error || 'Submission failed');
+    btn.disabled = false;
+    return;
+  }
+  msg.textContent = '';
+  await refreshJobList();
+  openJob(data.job_id);
+}
+
+async function refreshJobList() {
+  const res = await fetch('/api/jobs');
+  const data = await res.json();
+  const list = document.getElementById('jobList');
+  if (!data.jobs.length) {
+    list.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:8px;">No jobs yet. Upload a complex to start.</div>';
+    return;
+  }
+  list.innerHTML = data.jobs.map(j => `
+    <div class="job-item ${j.job_id === state.currentJobId ? 'active' : ''}" onclick="openJob('${j.job_id}')">
+      <div class="job-item-top">
+        <span class="job-item-name" title="${j.job_id}">${j.name}</span>
+        <span class="dot dot-${j.status}" title="${j.status}"></span>
+      </div>
+      <div class="job-item-meta">
+        <span>${j.status}${j.source === 'cli' ? ' · CLI' : ''}</span>
+        <span>${(j.created_at || '').slice(5, 16)}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function showNewJob() {
+  state.currentJobId = null;
+  if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+  document.getElementById('viewNew').classList.remove('hidden');
+  document.getElementById('viewJob').classList.add('hidden');
+  refreshJobList();
+}
+
+async function openJob(jobId) {
+  state.currentJobId = jobId;
+  state.activeFig = null;
+  document.getElementById('viewNew').classList.add('hidden');
+  document.getElementById('viewJob').classList.remove('hidden');
+  if (state.pollTimer) clearInterval(state.pollTimer);
+  await loadJobDetail(true);
+  state.pollTimer = setInterval(() => loadJobDetail(false), 3000);
+  refreshJobList();
+}
+
+async function loadJobDetail(initial) {
+  if (!state.currentJobId) return;
+  const res = await fetch('/api/jobs/' + encodeURIComponent(state.currentJobId));
+  if (!res.ok) return;
+  const d = await res.json();
+  state.currentDetail = d;
+
+  document.getElementById('jTitle').textContent = `${d.name}  (${d.status.toUpperCase()})`;
+  const p = d.params || {};
+  const metaParts = [d.job_id];
+  if (p.rec && p.lig) metaParts.push(`Rec: ${p.rec} | Design: ${p.lig}`);
+  if (d.created_at) metaParts.push(`Created: ${d.created_at}`);
+  document.getElementById('jMeta').textContent = metaParts.join('  ·  ');
+  document.getElementById('jDownload').href = '/api/jobs/' + encodeURIComponent(d.job_id) + '/download';
+  document.getElementById('jCancel').classList.toggle('hidden', !(d.status === 'running' || d.status === 'queued'));
+
+  const setStep = (id, label, done) => {
+    const el = document.getElementById(id);
+    el.classList.toggle('done', done);
+    el.innerHTML = `<span>${label}</span><span>${done ? 'Done' : (d.status === 'running' ? 'Running…' : 'Pending')}</span>`;
+  };
+  setStep('stDesign', '1. Design (Interface)', d.stages.design);
+  setStep('stPredict', '2. Predict (Pythia + SPURS)', d.stages.predict);
+  setStep('stModel', '3. Model & Fusion Score', d.stages.model);
+
+  const prog = d.progress || {};
+  if (prog.mt_total > 0) {
+    document.getElementById('progSection').classList.remove('hidden');
+    const pct = Math.min(100, Math.round((prog.mt_done / prog.mt_total) * 100));
+    document.getElementById('progLabel').textContent = `tmol ensemble modeling: WT ${prog.wt_done ? 'done' : 'pending'} · ${prog.mt_done} / ${prog.mt_total} mutants`;
+    document.getElementById('progPct').textContent = pct + '%';
+    document.getElementById('progBar').style.width = pct + '%';
+  } else {
+    document.getElementById('progSection').classList.add('hidden');
+  }
+
+  document.getElementById('logBox').textContent = d.log_tail || 'No web log available (CLI run or starting up).';
+  document.getElementById('sumBox').textContent = d.run_summary || 'Run summary will appear once the model stage completes.';
+  document.getElementById('cfgBox').textContent = d.run_config || 'No run_config.txt found.';
+
+  const sel = document.getElementById('tableSelect');
+  const prevVal = sel.value;
+  if (d.tables.length) {
+    sel.innerHTML = d.tables.map(t => `<option value="${t.relpath}">${t.name}</option>`).join('');
+    if (prevVal && d.tables.some(t => t.relpath === prevVal)) sel.value = prevVal;
+    if (initial || !state.tableData.rows.length) await loadSelectedTable();
+  } else {
+    sel.innerHTML = '<option value="">No tables generated yet</option>';
+    document.querySelector('#resultTable thead').innerHTML = '';
+    document.querySelector('#resultTable tbody').innerHTML = '';
+    document.getElementById('tableCount').textContent = '';
+  }
+
+  renderFigures(d);
+
+  if (d.status !== 'running' && d.status !== 'queued' && state.pollTimer) {
+    clearInterval(state.pollTimer);
+    state.pollTimer = null;
+  }
+}
+
+async function loadSelectedTable() {
+  const rel = document.getElementById('tableSelect').value;
+  if (!rel || !state.currentJobId) return;
+  const res = await fetch(`/api/jobs/${encodeURIComponent(state.currentJobId)}/table?relpath=${encodeURIComponent(rel)}`);
+  if (!res.ok) return;
+  state.tableData = await res.json();
+  state.sortCol = null;
+  renderTable();
+}
+
+function renderTable() {
+  const { columns, rows, total_rows } = state.tableData;
+  const q = document.getElementById('tableSearch').value.trim().toLowerCase();
+  let filtered = q ? rows.filter(r => columns.some(c => String(r[c] || '').toLowerCase().includes(q))) : [...rows];
+  if (state.sortCol) {
+    const col = state.sortCol;
+    filtered.sort((a, b) => {
+      const va = parseFloat(a[col]), vb = parseFloat(b[col]);
+      const cmp = (!isNaN(va) && !isNaN(vb)) ? (va - vb) : String(a[col] || '').localeCompare(String(b[col] || ''));
+      return state.sortAsc ? cmp : -cmp;
+    });
+  }
+  document.getElementById('tableCount').textContent = `Showing ${filtered.length} of ${total_rows || rows.length} rows`;
+  document.querySelector('#resultTable thead').innerHTML = '<tr>' + columns.map(c => `<th onclick="sortBy('${c}')">${c}${state.sortCol === c ? (state.sortAsc ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr>';
+  document.querySelector('#resultTable tbody').innerHTML = filtered.slice(0, 200).map(r => '<tr>' + columns.map(c => `<td>${r[c] ?? ''}</td>`).join('') + '</tr>').join('');
+}
+
+function sortBy(col) {
+  if (state.sortCol === col) state.sortAsc = !state.sortAsc;
+  else { state.sortCol = col; state.sortAsc = true; }
+  renderTable();
+}
+
+function renderFigures(d) {
+  const bar = document.getElementById('figBar');
+  const viewer = document.getElementById('figViewer');
+  if (!d.figures.length) {
+    bar.innerHTML = '';
+    viewer.innerHTML = '<div style="font-size:13px;color:var(--muted);padding:12px;">Visualizations will appear here once the model stage finishes.</div>';
+    return;
+  }
+  if (!state.activeFig || !d.figures.some(f => f.id === state.activeFig)) {
+    state.activeFig = d.figures[0].id;
+  }
+  bar.innerHTML = d.figures.map(f => `<button class="fig-pill ${f.id === state.activeFig ? 'active' : ''}" onclick="selectFig('${f.id}')">${f.title}</button>`).join('');
+  const cur = d.figures.find(f => f.id === state.activeFig);
+  const url = `/api/jobs/${encodeURIComponent(d.job_id)}/file/${cur.relpath}`;
+  const pdfUrl = `/api/jobs/${encodeURIComponent(d.job_id)}/file/${cur.pdf_relpath}`;
+  if (cur.is_pdf) {
+    viewer.innerHTML = `<div style="margin-bottom:8px;text-align:right;"><a class="btn btn-outline" href="${pdfUrl}" target="_blank">Open PDF in New Tab</a></div><iframe class="fig-frame" src="${url}"></iframe>`;
+  } else {
+    viewer.innerHTML = `<div style="margin-bottom:8px;text-align:right;"><a class="btn btn-outline" href="${pdfUrl}" target="_blank">Open Full Figure</a></div><img class="fig-img" src="${url}" alt="${cur.title}" />`;
+  }
+}
+
+function selectFig(id) {
+  state.activeFig = id;
+  if (state.currentDetail) renderFigures(state.currentDetail);
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(el => el.classList.toggle('active', el.dataset.tab === name));
+  ['tables', 'figures', 'summary', 'logs'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+  });
+}
+
+async function cancelCurrentJob() {
+  if (!state.currentJobId) return;
+  await fetch(`/api/jobs/${encodeURIComponent(state.currentJobId)}/cancel`, { method: 'POST' });
+  await loadJobDetail(false);
+  refreshJobList();
+}
+
+init();
+</script>
+</body>
+</html>
