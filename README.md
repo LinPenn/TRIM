@@ -38,7 +38,9 @@ Stage 3: model    Symmetric GPU relaxation (tmol v1.0.0, 100 conformations, medo
 - **`ddG_Stab`** (SPURS monomer folding stability change, ΔΔG, kcal/mol): **positive values indicate destabilization**. By default, variants with `ddG_Stab > 0.5 kcal/mol` are filtered out before structural modeling.
 - **Composite Score** (`result/fusion_scores.csv`): Each shortlisted candidate (default Top `K = 50`) and the wild-type (WT) complex undergo identical symmetric relaxation (100 all-atom conformations each via `tmol` v1.0.0 with `beta_nov16` energy function and fixed random seed `2026`; ensemble medoid selected by minimum mean all-atom RMSD). Five features are standardized via within-system Z-scores and summed with equal weights (no fitted regression weights):
 
-$$\text{Composite Score} = z(\text{ddG\_Bind}) + z(\text{iface}) + z(\text{sc}) + z(\text{interaction}) + z(\text{contact})$$
+$$
+\mathrm{Composite\ Score} = z(\mathrm{ddG}_{\mathrm{Bind}}) + z(\mathrm{iface}) + z(\mathrm{sc}) + z(\mathrm{interaction}) + z(\mathrm{contact})
+$$
 
 | Component | Definition | Direction |
 | :--- | :--- | :--- |
