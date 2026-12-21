@@ -1,0 +1,19 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Pipeline outputs & runtime logs
+out/
+out_*/
+*.log
+*.tmp
+
+# Backups & editor files
+*.bak
+*.bak_*
+*~
+*.swp
+.DS_Store
+Thumbs.db
