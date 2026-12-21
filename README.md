@@ -16,6 +16,10 @@ In addition to a single-command CLI workflow, TRIM includes a **zero-dependency 
 
 ## Overview & Pipeline Architecture
 
+<p align="center">
+  <img src="docs/assets/trim_workflow.png" alt="TRIM Three-Stage Conceptual Workflow" width="100%" />
+</p>
+
 TRIM implements a modular three-stage architecture with extensible predictor adapters:
 
 ```text
